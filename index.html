@@ -81,10 +81,10 @@ const grass=(g,w,h)=>{g.fillStyle='#5a8433';g.fillRect(0,0,w,h);
   g.fillStyle='#e8ecd8';for(let i=0;i<14;i++)g.fillRect(rnd(0,w),rnd(0,h),2,2)};
 const stones=(bg,cols,n,r)=>(g,w,h)=>{g.fillStyle=bg;g.fillRect(0,0,w,h);
   for(let y=r;y<h;y+=r*1.7)for(let x=r;x<w;x+=w/n){g.fillStyle=cols[Math.floor(rnd(0,cols.length))];g.beginPath();g.ellipse(x+rnd(-4,4),y+rnd(-3,3),w/n*rnd(.38,.52),r*rnd(.65,.85),rnd(-.2,.2),0,7);g.fill()}};
-mesh(box(640,1,640),toon(canvasTex(256,256,grass,70,70)),0,-.5,0,scene,false);
+
 const path=stones('#6d7d45',['#b9b4a6','#a39e90','#cdc7b8'],3,22);
-mesh(box(5,.1,200),toon(canvasTex(128,128,path,1,50)),0,.01,0,scene,false);
-mesh(box(176,.1,5),toon(canvasTex(128,128,path,44,1)),0,.02,0,scene,false);
+{const m=toon(canvasTex(128,128,path,1,1));for(let z=-98;z<100;z+=4)mesh(box(5,.1,4),m,0,.01,z,scene,false)}
+{const m=toon(canvasTex(128,128,path,1,1));for(let x=-86;x<88;x+=4)mesh(box(4,.1,5),m,x,.02,0,scene,false)}
 mesh(box(640,.06,16),new T.MeshPhongMaterial({color:0x2f9fd0,shininess:120,transparent:true,opacity:.82}),0,.02,-30,scene,false);
 mesh(box(9,.1,18),0x9a5b3c,0,.05,-30);
 const walls=[];
@@ -452,9 +452,9 @@ async function hear(done){
     let x=0;for(let j=lo;j<hi;j++)x+=Math.max(-100,spec[j]);v.push(x/(hi-lo))}
     const m=v.reduce((p,x)=>p+x)/20,n=Math.hypot(...v.map(x=>x-m))||1;return v.map(x=>+((x-m)/n).toFixed(3))};
   let fr=[],quiet=0,noise=.005;
-  const id=setInterval(()=>{if(performance.now()<t0)return;an.getFloatTimeDomainData(wave);const r=Math.hypot(...wave)/32;
-    if(r>Math.max(noise*3,.015)){fr.push(feat());quiet=0}
-    else if(fr.length){fr.push(feat());if(++quiet>23){const u=fr.slice(0,-quiet);fr=[];quiet=0;if(u.length>18)done(u)}}
+  const id=setInterval(()=>{if(performance.now()<t0)return;an.getFloatTimeDomainData(wave);const r=Math.hypot(...wave)/32;window.micLevel=r;
+    if(r>Math.max(noise*2.5,.008)){fr.push(feat());quiet=0}
+    else if(fr.length){fr.push(feat());if(++quiet>23){const u=fr.slice(0,-quiet);fr=[];quiet=0;if(u.length>10)done(u)}}
     else noise=noise*.95+r*.05;
     if(fr.length>150){fr=[];quiet=0}},30);
   me.stop=()=>{clearInterval(id);src.disconnect();off_()};
@@ -467,10 +467,21 @@ function listen(){
   const thr=Math.min(.32,Math.max(.12,Math.max(dtw(voice[0],voice[1]),dtw(voice[0],voice[2]),dtw(voice[1],voice[2]))*1.3));
   hear(u=>{if(Math.min(...voice.map(v=>dtw(u,v)))<thr)purple();else $('ginfo').textContent='🤞 ما تطابق، قولها مرة ثانية'}).catch(()=>$('ginfo').textContent='اسمح بالمايك أو اضغط 🤞');
 }
+let training=false;
+const mbox=document.createElement('div');mbox.style.cssText='position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);width:78vw;max-width:330px;padding:16px;border-radius:16px;border:2px solid #fff;background:#000e;color:#fff;font:700 17px system-ui;text-align:center;z-index:30;display:none;direction:rtl';
+mbox.innerHTML='<div></div><div style="height:12px;background:#333;border-radius:6px;margin:12px 0;overflow:hidden"><div style="height:100%;width:0;background:#4ade50"></div></div><button style="padding:8px 20px;border-radius:10px;font:700 15px system-ui">إغلاق</button>';
+document.body.append(mbox);
+let mTimer=0;
 function train(){
-  if(gojo)return;const got_=[],say=x=>$('ginfo').textContent=x;say('🎙️ استنى ثانية، وبعدين قول: موراساكي');
-  hear(u=>{got_.push(u);if(got_.length<3){say('✅ '+got_.length+' من 3، قولها كمان مرة');return}
-    deaf();voice=got_;try{localStorage.setItem('gojoVoice2',JSON.stringify(voice))}catch(_){}say('✅ حفظت صوتك')}).catch(()=>say('اسمح بالمايك'));
+  if(training)return;if(gojo)gojoEnd();training=true;const got_=[];
+  const say=x=>mbox.children[0].textContent=x,bar_=mbox.children[1].firstChild;mbox.style.display='block';
+  const close=()=>{training=false;clearInterval(mTimer);clearTimeout(wait);deaf();mbox.style.display='none'};mbox.children[2].onclick=close;
+  let wait=setTimeout(()=>say('ما سمعت شي، قرّب التلفون من حلگك وعلّي صوتك'),12000);
+  mTimer=setInterval(()=>bar_.style.width=Math.min(100,(window.micLevel||0)*900)+'%',80);
+  say('🎙️ استنى ثانية وبعدين گول: موراساكي (0 من 3)');
+  hear(u=>{got_.push(u);clearTimeout(wait);if(got_.length<3){say('✅ '+got_.length+' من 3، گولها مرة ثانية');return}
+    deaf();voice=got_;try{localStorage.setItem('gojoVoice2',JSON.stringify(voice))}catch(_){}say('✅ حفظت صوتك');setTimeout(close,1500)})
+  .catch(e=>{clearTimeout(wait);say(e&&e.name==='NotAllowedError'?'المايك ممنوع: اسمح بيه من إعدادات الموقع بالمتصفح':'المايك ما اشتغل: '+(e&&e.name))});
 }
 function gojoStart(){
   if(gojo||charge||doom)return;
@@ -531,8 +542,8 @@ function fire(k){
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>skill(+b.dataset.k));
 // ===== قرية الندى =====
 const VZ=390, scars=[];
-mesh(box(640,1,240),toon(canvasTex(256,256,grass,70,26)),0,-.5,440,scene,false);
-mesh(box(6,.1,270),toon(canvasTex(128,128,path,1,68)),0,.03,232,scene,false);
+
+(()=>{const m=toon(canvasTex(128,128,path,1,1));for(let z=99;z<367;z+=4)mesh(box(6,.1,4),m,0,.03,z,scene,false)})();
 const teal=toon(canvasTex(128,128,tiles(['#0f3b3d','#2b7f7a','#23686a','#3a958a']),2,2)),
   plaster=toon(canvasTex(64,64,g=>{g.fillStyle='#e9e1cd';g.fillRect(0,0,64,64);g.fillStyle='#7a4a2e';g.fillRect(0,0,64,4);g.fillRect(0,0,3,64)}));
 function pagoda(tiers){const g=new T.Group();let y=0;
@@ -666,6 +677,7 @@ function handPose(dt,vel){
 const gIcons={Closed_Fist:'✊',Open_Palm:'✋',Victory:'✌️',Thumb_Up:'👍',Pointing_Up:'☝️',ILoveYou:'🤟',Thumb_Down:'👎',OK:'👌',Horns:'🤘',Cross:'🤞'};
 const map={Closed_Fist:0,Open_Palm:1,Victory:2,Thumb_Up:3,Pointing_Up:4,ILoveYou:5,Thumb_Down:6,OK:7,Horns:8,Cross:9};
 function onHand({h,g}){
+  if(training)return;
   const info=$('ginfo');
   // اختفاء اليد يلغي التجهيز بدون هجمة
   if(!h){if(gojo&&!gojo.fire)gojoEnd();info.textContent='لا أرى يدك';armed=null;last=blocked='';count=off=0;return}
@@ -1042,16 +1054,17 @@ const bolts=[...Array(30)].map(()=>{const m=new T.Mesh(new T.CylinderGeometry(.2
 function zapBolts(c,on){bolts.forEach((m,i)=>{m.visible=on;if(!on)return;if(i%5===0){m.userData.p=V(c.x+rnd(-24,24),c.y+rnd(14,34),c.z+rnd(-24,24))}
   const a=m.userData.p||c.clone(),b=a.clone().add(V(rnd(-7,7),-rnd(4,10),rnd(-7,7))),d=b.clone().sub(a);m.position.copy(a).addScaledVector(d,.5);m.scale.set(1,d.length(),1);m.quaternion.setFromUnitVectors(UP,d.normalize());m.userData.p=undefined;if(i%5<4)bolts[i+1].userData.p=b})}
 const landM=()=>scene.children.find(m=>m.geometry&&m.geometry.parameters&&m.geometry.parameters.widthSegments===300);
-const rimRocks=[];
+const rimRocks=[],hidden_=[];
+function hideFlat(x,z){scene.children.forEach(m=>{const g=m.geometry&&m.geometry.parameters;if(m.visible&&g&&g.height<=.2&&g.width<=40&&g.depth<=40&&Math.hypot(m.position.x-x,m.position.z-z)<20){m.visible=false;hidden_.push(m)}})}
 function digLand(x,z,r){const m=landM();if(!m)return;const P=m.geometry.attributes.position,C=m.geometry.attributes.color,S=2200/300,n=Math.ceil(r/S)+1,cx=Math.round((x+1100)/S),cz=Math.round((z+1100)/S);
   for(let iz=cz-n;iz<=cz+n;iz++)for(let ix=cx-n;ix<=cx+n;ix++){if(ix<0||iz<0||ix>300||iz>300)continue;const i=iz*301+ix,vx=P.getX(i),vz=P.getZ(i);P.setY(i,terr(vx,vz)-.06);
     m.userData.col=m.userData.col||new Map();if(!m.userData.col.has(i))m.userData.col.set(i,[C.getX(i),C.getY(i),C.getZ(i)]);
     const o=m.userData.col.get(i),inside=craters.some(([a,b,R_])=>Math.hypot(vx-a,vz-b)<R_);C.setXYZ(i,...(inside?[.23,.16,.11]:o))}
   P.needsUpdate=C.needsUpdate=true;m.geometry.computeVertexNormals()}
 function syncHoles(){grassU.holes.value.forEach((v,i)=>{const c=craters[i];c?v.set(c[0],c[1],c[2]):v.set(9999,9999,0)})}
-function crater(x,z){if(craters.length>=8){const [a,b,r]=craters.shift();digLand(a,b,r)}craters.push([x,z,19]);digLand(x,z,19);syncHoles();
+function crater(x,z){if(craters.length>=8){const [a,b,r]=craters.shift();digLand(a,b,r)}craters.push([x,z,19]);digLand(x,z,19);syncHoles();hideFlat(x,z);
   for(let i=0;i<28;i++){const a=i/28*6.283,d=rnd(16,21),m=mesh(new T.DodecahedronGeometry(rnd(.9,2.4)),0x7a6450,x+Math.cos(a)*d,0,z+Math.sin(a)*d,scene,false);m.position.y=terr(m.position.x,m.position.z)+.6;m.rotation.set(rnd(0,6),rnd(0,6),0);rimRocks.push(m)}}
-function fillCraters(){const old=craters.splice(0);old.forEach(([a,b,r])=>digLand(a,b,r));syncHoles();rimRocks.splice(0).forEach(m=>scene.remove(m))}
+function fillCraters(){const old=craters.splice(0);old.forEach(([a,b,r])=>digLand(a,b,r));syncHoles();rimRocks.splice(0).forEach(m=>scene.remove(m));hidden_.splice(0).forEach(m=>m.visible=true)}
 function say(t){$('ginfo').textContent=t;setTimeout(()=>{if($('ginfo').textContent===t)$('ginfo').textContent=''},2000)}
 function pull(){if(held)return;let best=null,d=75;const h=hero.position;beasts.forEach(b=>{const r=Math.hypot(b.g.position.x-h.x,b.g.position.z-h.z);if(!b.dead&&b.g.visible&&r<d){d=r;best=b}});
   if(!best){say('ماكو وحش قريب');return}
@@ -1060,7 +1073,15 @@ function pull(){if(held)return;let best=null,d=75;const h=hero.position;beasts.f
   const goal=h.clone().addScaledVector(dir,23.5);goal.y=terr(goal.x,goal.z);
   best.down=0;best.thud=0;best.g.rotation.z=0;held={b:best,hx:h.x,hz:h.z,cam:cam.position.clone(),t:0,zap:0,a,dir,goal,from:best.g.position.clone()};best.cut=0;best.hi.position.set(0,0,0);best.hi.rotation.set(0,0,0);tone('sine',90,180,2,.25)}
 function letGo(){const b=held.b;held=null;beam_.visible=false;zapBolts(null,false);b.neck.visible=false;b.head.position.set(0,6.1,3.9);b.head.rotation.set(0,0,0);b.g.rotation.x=0}
-function crush(){if(held.zap)return;held.zap=.001;blast();tone('sawtooth',900,120,1.4,.5)}
+function laserSound(){if(!ac)return;const n=ac.currentTime,out=ac.createDynamicsCompressor(),drive=ac.createWaveShaper(),g=ac.createGain();
+  drive.curve=Float32Array.from({length:256},(_,i)=>Math.tanh((i/128-1)*5));g.gain.setValueAtTime(.001,n);g.gain.exponentialRampToValueAtTime(.55,n+.25);g.gain.setValueAtTime(.55,n+2.3);g.gain.exponentialRampToValueAtTime(.001,n+4);
+  drive.connect(g);g.connect(out);out.connect(ac.destination);
+  const osc=(type,f0,f1,f2,vol)=>{const o=ac.createOscillator(),v=ac.createGain();o.type=type;v.gain.value=vol;o.frequency.setValueAtTime(f0,n);o.frequency.exponentialRampToValueAtTime(f1,n+.3);o.frequency.exponentialRampToValueAtTime(f2,n+4);o.connect(v);v.connect(drive);o.start(n);o.stop(n+4);return o};
+  osc('sine',200,48,24,.9);osc('sawtooth',60,110,35,.35);osc('sawtooth',63,117,37,.35);osc('square',900,70,30,.12);
+  const lfo=ac.createOscillator(),depth=ac.createGain(),wob=osc('sawtooth',400,220,90,.14);lfo.frequency.value=23;depth.gain.value=90;lfo.connect(depth);depth.connect(wob.frequency);lfo.start(n);lfo.stop(n+4);
+  const b=ac.createBuffer(1,ac.sampleRate*4,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(Math.random()<.002?3:.6);
+  const src=ac.createBufferSource(),lp=ac.createBiquadFilter();src.buffer=b;lp.type='lowpass';lp.frequency.setValueAtTime(5000,n);lp.frequency.exponentialRampToValueAtTime(120,n+4);src.connect(lp);lp.connect(drive);src.start(n)}
+function crush(){if(held.zap)return;held.zap=.001;laserSound()}
 function pullStep(b,dt){
   const q=b.g.position,h=hero.position;held.t+=dt;const t=held.t;
   const k=smooth(Math.min(1,t/3)),bow=smooth(Math.max(0,Math.min(1,(t-2.4)/1.8)));
